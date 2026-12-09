@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Einmaleins-Sterne ⭐</title>
+<style>
+  /* ===== Grundlayout ===== */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Trebuchet MS", "Comic Sans MS", Arial, sans-serif;
+    background: linear-gradient(160deg, #6ec6ff 0%, #b388ff 50%, #ff8fab 100%);
+    color: #2b2b4a;
+    min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 12px;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .screen { display: none; width: 100%; max-width: 560px; }
+  .screen.aktiv { display: block; animation: einblenden .35s ease; }
+  @keyframes einblenden { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  .karte {
+    background: #fffdf5; border-radius: 28px; padding: clamp(16px, 4vw, 28px);
+    box-shadow: 0 10px 0 rgba(0,0,0,.12), 0 18px 40px rgba(0,0,0,.18);
+    text-align: center;
+  }
+  h1 { margin: 0 0 6px; font-size: clamp(2rem, 8vw, 3rem); color: #7c4dff; line-height: 1.1; }
+  h2 { margin: 8px 0; font-size: clamp(1.5rem, 6vw, 2.2rem); color: #7c4dff; }
+  p  { font-size: clamp(1.05rem, 3.6vw, 1.3rem); margin: 8px 0; }
+
+  /* ===== Buttons ===== */
+  button {
+    font-family: inherit; font-weight: 800; cursor: pointer; border: none;
+    border-radius: 20px; color: #fff; transition: transform .08s, box-shadow .08s;
+  }
+  button:active { transform: translateY(4px); }
+  .stufe {
+    display: block; width: 100%; margin: 12px 0; padding: 14px 10px;
+    font-size: clamp(1.3rem, 5vw, 1.8rem); box-shadow: 0 6px 0 rgba(0,0,0,.22);
+  }
+  .stufe:active { box-shadow: 0 2px 0 rgba(0,0,0,.22); }
+  .stufe small { display: block; font-size: .6em; font-weight: 600; opacity: .95; }
+  .s-leicht   { background: #2ecc71; }
+  .s-mittel   { background: #ff9f1c; }
+  .s-gemischt { background: #ff4d6d; }
+  .gross-btn {
+    background: #7c4dff; padding: 16px 28px; font-size: clamp(1.3rem, 5vw, 1.8rem);
+    box-shadow: 0 6px 0 #5a35c4; margin: 8px 6px;
+  }
+  .gross-btn.zweit { background: #00b4d8; box-shadow: 0 6px 0 #0086a3; }
+
+  #ton-btn {
+    position: fixed; top: 10px; right: 10px; width: 52px; height: 52px; font-size: 1.6rem;
+    background: rgba(255,255,255,.85); color: #333; border-radius: 50%; z-index: 10;
+    box-shadow: 0 4px 0 rgba(0,0,0,.2);
+  }
+
+  /* ===== Spielbildschirm ===== */
+  .kopf { display: flex; justify-content: space-between; font-weight: 800;
+          font-size: clamp(1.1rem, 4vw, 1.4rem); margin-bottom: 8px; }
+  .balken { height: 18px; background: #e6e0ff; border-radius: 10px; overflow: hidden; }
+  .balken > div { height: 100%; width: 0; background: linear-gradient(90deg, #ffd23f, #ff9f1c);
+                  border-radius: 10px; transition: width .4s ease; }
+  .sterne-reihe { display: flex; justify-content: center; gap: 2px; margin: 8px 0 2px;
+                  font-size: clamp(1rem, 4vw, 1.4rem); min-height: 1.6em; }
+  .sterne-reihe span { opacity: .35; filter: grayscale(1); }
+  .sterne-reihe span.richtig { opacity: 1; filter: none; animation: pop .4s; }
+  .sterne-reihe span.falsch  { opacity: .9; filter: none; }
+
+  .aufgabe {
+    font-size: clamp(2.6rem, 13vw, 4.5rem); font-weight: 900; color: #2b2b4a;
+    margin: 4px 0; white-space: nowrap;
+  }
+  .bonus-leiste { height: 12px; background: #e6e0ff; border-radius: 8px; overflow: hidden; margin: 4px 0 2px; }
+  .bonus-leiste > div { height: 100%; width: 100%; background: #00c2a8; }
+  .bonus-text { font-size: .95rem; font-weight: 700; color: #00897b; min-height: 1.3em; }
+
+  .antwort {
+    margin: 8px auto; width: 70%; min-height: 1.4em; font-size: clamp(2rem, 9vw, 3rem); font-weight: 900;
+    border-radius: 18px; background: #fff; border: 4px solid #b388ff; padding: 2px 0;
+  }
+  .antwort.richtig { background: #c8f7dc; border-color: #2ecc71; }
+  .antwort.falsch  { background: #ffd6dc; border-color: #ff4d6d; animation: wackeln .4s; }
+  .rueckmeldung { min-height: 2.6em; font-size: clamp(1.05rem, 4vw, 1.35rem); font-weight: 800; }
+  .rueckmeldung.richtig { color: #1e9e57; }
+  .rueckmeldung.falsch  { color: #d62846; }
+
+  .tastatur { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+  .taste {
+    background: #4dabf7; font-size: clamp(1.6rem, 7vw, 2.2rem); padding: 12px 0;
+    box-shadow: 0 5px 0 #2b7fc4; border-radius: 16px;
+  }
+  .taste:active { box-shadow: 0 1px 0 #2b7fc4; }
+  .taste.loeschen { background: #ff9f1c; box-shadow: 0 5px 0 #c27700; }
+  .taste.ok       { background: #2ecc71; box-shadow: 0 5px 0 #1e9e57; }
+  .taste:disabled { opacity: .5; }
+
+  /* ===== Endbildschirm ===== */
+  .sterne-gross { font-size: clamp(3rem, 16vw, 5rem); letter-spacing: 4px; margin: 6px 0; }
+  .sterne-gross span { display: inline-block; opacity: 0; animation: pop .6s forwards; }
+  .sterne-gross span.leer { filter: grayscale(1); }
+  .sterne-gross span:nth-child(1) { animation-delay: .2s; }
+  .sterne-gross span:nth-child(2) { animation-delay: .6s; }
+  .sterne-gross span:nth-child(3) { animation-delay: 1s; }
+  .punkte-gross { font-size: clamp(2.2rem, 10vw, 3.2rem); font-weight: 900; color: #ff4d6d; }
+
+  @keyframes pop { 0% { transform: scale(0); opacity: 0; } 70% { transform: scale(1.4); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes wackeln { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+  @media (max-height: 640px) {
+    .taste { padding: 6px 0; } .tastatur { gap: 6px; } .aufgabe { margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<button id="ton-btn" aria-label="Ton an oder aus" title="Ton an/aus">🔊</button>
+
+<!-- ===== Startbildschirm ===== -->
+<section id="start" class="screen aktiv">
+  <div class="karte">
+    <h1>⭐ Einmaleins-<br>Sterne ⭐</h1>
+    <p>Löse <b>10 Aufgaben</b>. Für jede richtige Antwort gibt es <b>10 Punkte</b>.<br>
+       Wer schnell ist, bekommt <b>Bonus-Punkte</b>!</p>
+    <p><b>Wähle deine Stufe:</b></p>
+    <button class="stufe s-leicht"   data-stufe="leicht">🌱 Leicht <small>Reihen 1–5</small><small class="best"></small></button>
+    <button class="stufe s-mittel"   data-stufe="mittel">🚀 Mittel <small>Reihen 1–10</small><small class="best"></small></button>
+    <button class="stufe s-gemischt" data-stufe="gemischt">🏆 Gemischt <small>Malnehmen und Teilen, Reihen 1–10</small><small class="best"></small></button>
+  </div>
+</section>
+
+<!-- ===== Spielbildschirm ===== -->
+<section id="spiel" class="screen">
+  <div class="karte">
+    <div class="kopf">
+      <span id="nr">Aufgabe 1 / 10</span>
+      <span id="punkte">⭐ 0 Punkte</span>
+    </div>
+    <div class="balken" role="progressbar" aria-label="Fortschritt"><div id="fortschritt"></div></div>
+    <div class="sterne-reihe" id="sterne-reihe"></div>
+
+    <div class="aufgabe" id="aufgabe">3 × 4</div>
+    <div class="bonus-leiste" title="Bonus-Zeit"><div id="bonus-balken"></div></div>
+    <div class="bonus-text" id="bonus-text">⚡ Schnell sein = Bonus!</div>
+
+    <div class="antwort" id="antwort"></div>
+    <div class="rueckmeldung" id="rueckmeldung" aria-live="polite"></div>
+
+    <div class="tastatur" id="tastatur"></div>
+  </div>
+</section>
+
+<!-- ===== Endbildschirm ===== -->
+<section id="ende" class="screen">
+  <div class="karte">
+    <h2 id="ende-titel">Geschafft!</h2>
+    <div class="sterne-gross" id="ende-sterne"></div>
+    <div class="punkte-gross" id="ende-punkte">0 Punkte</div>
+    <p id="ende-details"></p>
+    <p id="ende-rekord"></p>
+    <button class="gross-btn" id="nochmal">🔁 Nochmal spielen</button>
+    <button class="gross-btn zweit" id="zum-start">🏠 Andere Stufe</button>
+  </div>
+</section>
+
+<script>
+/* =========================================================
+   EINSTELLUNGEN – hier kannst du das Spiel anpassen
+   ========================================================= */
+const CONFIG = {
+  aufgabenProRunde: 10,   // Anzahl der Aufgaben pro Runde
+  punkteRichtig: 10,      // Punkte für eine richtige Antwort
+  maxBonus: 5,            // maximaler Zeitbonus
+  bonusZeitSek: 8,        // Zeit (Sekunden), in der es Bonus gibt
+  pauseRichtigMs: 1000,   // Wartezeit nach richtiger Antwort
+  pauseFalschMs: 2400,    // Wartezeit nach falscher Antwort
+  sterneGrenzen: [5, 8, 10] // richtige Antworten für 1, 2, 3 Sterne
+};
+
+const STUFEN = {
+  leicht:   { name: 'Leicht',   maxReihe: 5,  teilen: false },
+  mittel:   { name: 'Mittel',   maxReihe: 10, teilen: false },
+  gemischt: { name: 'Gemischt', maxReihe: 10, teilen: true  }  // Malnehmen + Teilen
+};
+
+const LOB = ['Super!', 'Klasse!', 'Toll gemacht!', 'Genau!', 'Prima!', 'Spitze!'];
+
+/* =========================================================
+   Hilfsfunktionen
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const zufall = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+
+/* ----- Rekord lokal im Browser speichern (nur auf diesem Gerät) ----- */
+function holeRekord(stufe) {
+  try { return parseInt(localStorage.getItem('einmaleins_rekord_' + stufe)) || 0; }
+  catch (e) { return 0; }
+}
+function speichereRekord(stufe, punkte) {
+  try { localStorage.setItem('einmaleins_rekord_' + stufe, punkte); } catch (e) {}
+}
+
+/* ----- Töne (Web Audio API) ----- */
+let audioCtx = null;
+let tonAn = true;
+function ton(freq, dauer, start = 0, typ = 'sine') {
+  if (!tonAn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime + start;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = typ; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.18, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dauer);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t0); osc.stop(t0 + dauer);
+  } catch (e) {}
+}
+const klangRichtig = () => { ton(660, .12); ton(880, .2, .12); };
+const klangFalsch  = () => { ton(220, .3, 0, 'triangle'); };
+const klangEnde    = () => { [523, 659, 784, 1047].forEach((f, i) => ton(f, .25, i * .15)); };
+
+$('ton-btn').addEventListener('click', () => {
+  tonAn = !tonAn;
+  $('ton-btn').textContent = tonAn ? '🔊' : '🔇';
+  if (tonAn) ton(660, .1);
+});
+
+/* ----- Bildschirme wechseln ----- */
+function zeige(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('aktiv'));
+  $(id).classList.add('aktiv');
+}
+
+/* =========================================================
+   Spielzustand
+   ========================================================= */
+let stufe = 'leicht';
+let aufgaben = [];
+let index = 0;
+let punkte = 0;
+let richtige = 0;
+let eingabe = '';
+let gesperrt = false;
+let startZeit = 0;
+let timer = null;
+
+/* ----- Aufgaben erzeugen (ohne Doppelte) ----- */
+function erzeugeAufgaben(stufenKey) {
+  const s = STUFEN[stufenKey];
+  const liste = [];
+  const gesehen = new Set();
+  let versuche = 0;
+  while (liste.length < CONFIG.aufgabenProRunde && versuche < 2000) {
+    versuche++;
+    const reihe = zufall(1, s.maxReihe);
+    const faktor = zufall(1, 10);
+    const teilen = s.teilen && Math.random() < 0.5;
+    let aufgabe;
+    if (teilen) {
+      aufgabe = { text: `${reihe * faktor} : ${reihe}`, ergebnis: faktor, key: `d${reihe * faktor}:${reihe}` };
+    } else {
+      const tausch = Math.random() < 0.5;
+      const a = tausch ? faktor : reihe;
+      const b = tausch ? reihe : faktor;
+      const key = `m${Math.min(a, b)}x${Math.max(a, b)}`;
+      aufgabe = { text: `${a} × ${b}`, ergebnis: a * b, key };
+    }
+    if (!gesehen.has(aufgabe.key)) { gesehen.add(aufgabe.key); liste.push(aufgabe); }
+  }
+  return liste;
+}
+
+/* ----- Runde starten ----- */
+function starteRunde(stufenKey) {
+  stufe = stufenKey;
+  aufgaben = erzeugeAufgaben(stufe);
+  index = 0; punkte = 0; richtige = 0;
+  const reihe = $('sterne-reihe');
+  reihe.innerHTML = '';
+  aufgaben.forEach(() => { const sp = document.createElement('span'); sp.textContent = '⭐'; reihe.appendChild(sp); });
+  $('fortschritt').style.width = '0%';
+  zeige('spiel');
+  zeigeAufgabe();
+}
+
+function zeigeAufgabe() {
+  eingabe = '';
+  gesperrt = false;
+  const a = aufgaben[index];
+  $('nr').textContent = `Aufgabe ${index + 1} / ${aufgaben.length}`;
+  $('punkte').textContent = `⭐ ${punkte} Punkte`;
+  $('aufgabe').textContent = a.text + ' = ?';
+  $('antwort').textContent = '';
+  $('antwort').className = 'antwort';
+  $('rueckmeldung').textContent = '';
+  $('rueckmeldung').className = 'rueckmeldung';
+  $('bonus-text').textContent = '⚡ Schnell sein = Bonus!';
+  setzeTastenSperre(false);
+  startZeit = performance.now();
+  clearInterval(timer);
+  timer = setInterval(aktualisiereBonusBalken, 80);
+  aktualisiereBonusBalken();
+}
+
+function restAnteil() {
+  const vergangen = (performance.now() - startZeit) / 1000;
+  return Math.max(0, 1 - vergangen / CONFIG.bonusZeitSek);
+}
+function aktualisiereBonusBalken() {
+  const r = restAnteil();
+  $('bonus-balken').style.width = (r * 100) + '%';
+  $('bonus-balken').style.background = r > 0.5 ? '#00c2a8' : (r > 0.2 ? '#ff9f1c' : '#ff4d6d');
+  if (r === 0 && !gesperrt) $('bonus-text').textContent = 'Kein Bonus mehr – aber du schaffst das!';
+}
+
+/* ----- Eingabe ----- */
+function ziffer(z) {
+  if (gesperrt || eingabe.length >= 3) return;
+  eingabe += z;
+  $('antwort').textContent = eingabe;
+}
+function loeschen() {
+  if (gesperrt) return;
+  eingabe = eingabe.slice(0, -1);
+  $('antwort').textContent = eingabe;
+}
+function setzeTastenSperre(zu) {
+  document.querySelectorAll('.taste').forEach(t => t.disabled = zu);
+}
+
+function pruefen() {
+  if (gesperrt || eingabe === '') return;
+  gesperrt = true;
+  clearInterval(timer);
+  setzeTastenSperre(true);
+
+  const a = aufgaben[index];
+  const sterne = $('sterne-reihe').children[index];
+  const rm = $('rueckmeldung');
+
+  if (parseInt(eingabe) === a.ergebnis) {
+    const bonus = Math.ceil(restAnteil() * CONFIG.maxBonus);
+    const gewonnen = CONFIG.punkteRichtig + bonus;
+    punkte += gewonnen; richtige++;
+    $('antwort').classList.add('richtig');
+    rm.classList.add('richtig');
+    rm.textContent = `${LOB[zufall(0, LOB.length - 1)]} +${CONFIG.punkteRichtig}` + (bonus > 0 ? ` +${bonus} Bonus ⚡` : '');
+    sterne.className = 'richtig';
+    klangRichtig();
+  } else {
+    $('antwort').classList.add('falsch');
+    rm.classList.add('falsch');
+    rm.textContent = `Fast! Richtig ist: ${a.text} = ${a.ergebnis}`;
+    sterne.textContent = '❌'; sterne.className = 'falsch';
+    klangFalsch();
+  }
+  $('punkte').textContent = `⭐ ${punkte} Punkte`;
+  index++;
+  $('fortschritt').style.width = (index / aufgaben.length * 100) + '%';
+
+  const pause = rm.classList.contains('richtig') ? CONFIG.pauseRichtigMs : CONFIG.pauseFalschMs;
+  setTimeout(() => {
+    if (index >= aufgaben.length) zeigeEnde(); else zeigeAufgabe();
+  }, pause);
+}
+
+/* ----- Endbildschirm ----- */
+function zeigeEnde() {
+  const g = CONFIG.sterneGrenzen;
+  const anzahl = richtige >= g[2] ? 3 : richtige >= g[1] ? 2 : richtige >= g[0] ? 1 : 0;
+  const titel = ['Übe weiter, du schaffst das! 💪', 'Gut gemacht! 👍', 'Sehr stark! 🎉', 'Einmaleins-Meister! 🏆'][anzahl];
+  $('ende-titel').textContent = titel;
+  $('ende-sterne').innerHTML = [0, 1, 2].map(i => `<span class="${i < anzahl ? '' : 'leer'}">${i < anzahl ? '⭐' : '☆'}</span>`).join('');
+  $('ende-punkte').textContent = `${punkte} Punkte`;
+  $('ende-details').textContent = `${richtige} von ${aufgaben.length} Aufgaben richtig (Stufe: ${STUFEN[stufe].name})`;
+
+  const alt = holeRekord(stufe);
+  if (punkte > alt) {
+    speichereRekord(stufe, punkte);
+    $('ende-rekord').textContent = alt > 0 ? '🎉 Neuer Rekord auf diesem Gerät!' : '';
+  } else {
+    $('ende-rekord').textContent = `Dein Rekord: ${alt} Punkte`;
+  }
+  zeige('ende');
+  klangEnde();
+}
+
+/* ----- Startbildschirm: Rekorde anzeigen ----- */
+function aktualisiereRekorde() {
+  document.querySelectorAll('.stufe').forEach(btn => {
+    const r = holeRekord(btn.dataset.stufe);
+    btn.querySelector('.best').textContent = r > 0 ? `Rekord: ${r} Punkte` : '';
+  });
+}
+
+/* =========================================================
+   Aufbau und Ereignisse
+   ========================================================= */
+// Bildschirm-Tastatur erzeugen
+(function baueTastatur() {
+  const feld = $('tastatur');
+  const tasten = ['1','2','3','4','5','6','7','8','9','⌫','0','OK'];
+  tasten.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'taste' + (t === '⌫' ? ' loeschen' : t === 'OK' ? ' ok' : '');
+    b.textContent = t;
+    b.setAttribute('aria-label', t === '⌫' ? 'Löschen' : t === 'OK' ? 'Antwort prüfen' : 'Ziffer ' + t);
+    b.addEventListener('click', () => {
+      if (t === '⌫') loeschen(); else if (t === 'OK') pruefen(); else ziffer(t);
+    });
+    feld.appendChild(b);
+  });
+})();
+
+// Stufen-Buttons
+document.querySelectorAll('.stufe').forEach(btn =>
+  btn.addEventListener('click', () => starteRunde(btn.dataset.stufe)));
+
+$('nochmal').addEventListener('click', () => starteRunde(stufe));
+$('zum-start').addEventListener('click', () => { aktualisiereRekorde(); zeige('start'); });
+
+// Tastatur am PC
+document.addEventListener('keydown', e => {
+  if (!$('spiel').classList.contains('aktiv')) return;
+  if (e.key >= '0' && e.key <= '9') ziffer(e.key);
+  else if (e.key === 'Backspace') loeschen();
+  else if (e.key === 'Enter') pruefen();
+});
+
+aktualisiereRekorde();
+</script>
+</body>
+</html>
